@@ -174,7 +174,8 @@
             settings: 'الإعدادات',
             tools: 'أدوات متقدمة',
             audit: 'سجل النشاطات',
-            offices: 'إدارة المكاتب'
+            offices: 'إدارة المكاتب',
+            'sell-cut': 'بيع وقص'
         }[page];
         
         document.getElementById('globalSearch').value = '';
@@ -1122,36 +1123,50 @@
         if (amount > 0 && buyPrice > 0 && sellPrice > 0) {
             profit = (amount / sellPrice) - (amount / buyPrice);
         }
-        document.getElementById('sellCutLiveProfit').textContent = `الربح المتوقع: ${formatNumber(profit)} $`;
+        const liveProfitElem = document.getElementById('sellCutLiveProfit');
+        if (liveProfitElem) liveProfitElem.textContent = `الربح المتوقع: ${formatNumber(profit)} $`;
         return profit;
     };
 
     window.openSellCutModal = function(editId = null) {
         const data = getData();
         const clientSelect = document.getElementById('sellCutClient');
-        clientSelect.innerHTML = data.clients.map(c => `<option value="${c.id}">${c.name}</option>`).join('') || '<option value="">لا يوجد عملاء</option>';
-        document.getElementById('sellCutModalOverlay').classList.add('show');
-        document.getElementById('sellCutEditId').value = editId || '';
-        document.getElementById('sellCutModalTitle').textContent = editId ? '✏️ تعديل عملية بيع وقص' : '➕ إضافة عملية بيع وقص';
+        if (clientSelect) {
+            clientSelect.innerHTML = data.clients.map(c => `<option value="${c.id}">${c.name}</option>`).join('') || '<option value="">لا يوجد عملاء</option>';
+        }
+        
+        const modalOverlay = document.getElementById('sellCutModalOverlay');
+        if (modalOverlay) modalOverlay.classList.add('show');
+        
+        const editIdInput = document.getElementById('sellCutEditId');
+        if (editIdInput) editIdInput.value = editId || '';
+        
+        const titleElem = document.getElementById('sellCutModalTitle');
+        if (titleElem) titleElem.textContent = editId ? '✏️ تعديل عملية بيع وقص' : '➕ إضافة عملية بيع وقص';
+        
         if (editId) {
             const s = data.sellCut.find(x => x.id === editId);
             if (s) {
-                document.getElementById('sellCutClient').value = s.clientId;
-                document.getElementById('sellCutCurrency').value = s.currency;
-                document.getElementById('sellCutAmount').value = s.amount;
-                document.getElementById('sellCutBuyPrice').value = s.buyPrice;
-                document.getElementById('sellCutSellPrice').value = s.sellPrice;
+                if (document.getElementById('sellCutClient')) document.getElementById('sellCutClient').value = s.clientId;
+                if (document.getElementById('sellCutCurrency')) document.getElementById('sellCutCurrency').value = s.currency;
+                if (document.getElementById('sellCutAmount')) document.getElementById('sellCutAmount').value = s.amount;
+                if (document.getElementById('sellCutBuyPrice')) document.getElementById('sellCutBuyPrice').value = s.buyPrice;
+                if (document.getElementById('sellCutSellPrice')) document.getElementById('sellCutSellPrice').value = s.sellPrice;
                 calculateSellCutProfit();
             }
         } else {
-            document.getElementById('sellCutAmount').value = '';
-            document.getElementById('sellCutBuyPrice').value = '';
-            document.getElementById('sellCutSellPrice').value = '';
-            document.getElementById('sellCutLiveProfit').textContent = 'الربح المتوقع: 0.00 $';
+            if (document.getElementById('sellCutAmount')) document.getElementById('sellCutAmount').value = '';
+            if (document.getElementById('sellCutBuyPrice')) document.getElementById('sellCutBuyPrice').value = '';
+            if (document.getElementById('sellCutSellPrice')) document.getElementById('sellCutSellPrice').value = '';
+            const liveProfitElem = document.getElementById('sellCutLiveProfit');
+            if (liveProfitElem) liveProfitElem.textContent = 'الربح المتوقع: 0.00 $';
         }
     };
 
-    window.closeSellCutModal = function() { document.getElementById('sellCutModalOverlay').classList.remove('show'); };
+    window.closeSellCutModal = function() { 
+        const modalOverlay = document.getElementById('sellCutModalOverlay');
+        if (modalOverlay) modalOverlay.classList.remove('show'); 
+    };
 
     window.quickAddClient = async function() {
         const { value: name } = await Swal.fire({
@@ -1162,7 +1177,8 @@
             const newClient = { id: Date.now().toString(), name, phone: '', address: '', createdAt: new Date().toISOString() };
             data.clients.push(newClient);
             await saveData(data);
-            openSellCutModal(document.getElementById('sellCutEditId').value);
+            const editId = document.getElementById('sellCutEditId') ? document.getElementById('sellCutEditId').value : null;
+            openSellCutModal(editId);
             showToast('تم إضافة العميل بنجاح');
         }
     };
@@ -1174,7 +1190,9 @@
         const buyPrice = parseFloat(document.getElementById('sellCutBuyPrice').value);
         const sellPrice = parseFloat(document.getElementById('sellCutSellPrice').value);
         const editId = document.getElementById('sellCutEditId').value;
+        
         if (!clientId || !amount || !buyPrice || !sellPrice) return Swal.fire('تنبيه', 'يرجى إكمال جميع الحقول', 'warning');
+        
         const data = getData();
         const profit = (amount / sellPrice) - (amount / buyPrice);
         const entry = {
@@ -1183,12 +1201,14 @@
             currency, amount, buyPrice, sellPrice, profit,
             date: new Date().toISOString().split('T')[0], timestamp: new Date().toISOString()
         };
+        
         if (editId) {
             const idx = data.sellCut.findIndex(x => x.id === editId);
             if (idx !== -1) data.sellCut[idx] = { ...data.sellCut[idx], ...entry };
         } else {
             data.sellCut.unshift(entry);
         }
+        
         await saveData(data);
         closeSellCutModal(); renderSellCut();
         showToast(editId ? 'تم تعديل العملية' : 'تم إضافة العملية بنجاح');
@@ -1210,62 +1230,94 @@
     window.renderSellCut = function() {
         const data = getData();
         const yearFilter = document.getElementById('sellCutFilterYear');
-        const monthFilter = document.getElementById('sellCutFilterMonth').value;
-        const dateFilter = document.getElementById('sellCutFilterDate').value;
+        const monthFilterElem = document.getElementById('sellCutFilterMonth');
+        const dateFilterElem = document.getElementById('sellCutFilterDate');
+        
+        if (!yearFilter || !monthFilterElem || !dateFilterElem) return;
+        
+        const monthFilter = monthFilterElem.value;
+        const dateFilter = dateFilterElem.value;
+        
         if (yearFilter.options.length === 0) {
             const years = [...new Set(data.sellCut.map(s => s.date.split('-')[0]))];
             if (years.length === 0) years.push(new Date().getFullYear().toString());
             yearFilter.innerHTML = years.map(y => `<option value="${y}">${y}</option>`).join('');
             yearFilter.value = new Date().getFullYear().toString();
         }
+        
         const selectedYear = yearFilter.value;
         let filtered = data.sellCut.filter(s => {
             const [y, m] = s.date.split('-');
             return y === selectedYear && (monthFilter === 'all' || parseInt(m) === parseInt(monthFilter)) && (!dateFilter || s.date === dateFilter);
         });
+        
         const table = document.getElementById('sellCutTable');
         const empty = document.getElementById('sellCutEmpty');
-        if (filtered.length === 0) {
-            table.innerHTML = ''; empty.style.display = 'block';
-        } else {
-            empty.style.display = 'none';
-            table.innerHTML = filtered.map(s => `
-                <tr>
-                    <td>${s.date}</td><td><strong>${s.clientName}</strong></td><td>${s.currency}</td>
-                    <td>${formatNumber(s.amount)}</td><td>${s.buyPrice}</td><td>${s.sellPrice}</td>
-                    <td style="color:var(--gold); font-weight:bold;">${formatNumber(s.profit)}</td>
-                    <td>
-                        <button class="btn btn-outline btn-xs" onclick="openSellCutModal('${s.id}')"><i class="fas fa-edit"></i></button>
-                        <button class="btn btn-outline btn-xs text-danger" onclick="deleteSellCut('${s.id}')"><i class="fas fa-trash"></i></button>
-                    </td>
-                </tr>
-            `).join('');
+        if (table) {
+            if (filtered.length === 0) {
+                table.innerHTML = ''; if (empty) empty.style.display = 'block';
+            } else {
+                if (empty) empty.style.display = 'none';
+                table.innerHTML = filtered.map(s => `
+                    <tr>
+                        <td>${s.date}</td><td><strong>${s.clientName}</strong></td><td>${s.currency}</td>
+                        <td>${formatNumber(s.amount)}</td><td>${s.buyPrice}</td><td>${s.sellPrice}</td>
+                        <td style="color:var(--gold); font-weight:bold;">${formatNumber(s.profit)}</td>
+                        <td>
+                            <button class="btn btn-outline btn-xs" onclick="openSellCutModal('${s.id}')"><i class="fas fa-edit"></i></button>
+                            <button class="btn btn-outline btn-xs text-danger" onclick="deleteSellCut('${s.id}')"><i class="fas fa-trash"></i></button>
+                        </td>
+                    </tr>
+                `).join('');
+            }
         }
-        const totalProfit = filtered.reduce((sum, s) => sum + s.profit, 0);
-        document.getElementById('sellCutSummary').innerHTML = `
-            <div class="stat-card"><div class="stat-icon gold">💰</div><div class="stat-info"><h4>إجمالي أرباح القص</h4><div class="value">${formatNumber(totalProfit)} $</div></div></div>
-            <div class="stat-card"><div class="stat-icon blue">📊</div><div class="stat-info"><h4>عدد العمليات</h4><div class="value">${filtered.length}</div></div></div>
-        `;
+        
+        const summaryElem = document.getElementById('sellCutSummary');
+        if (summaryElem) {
+            const totalProfit = filtered.reduce((sum, s) => sum + s.profit, 0);
+            summaryElem.innerHTML = `
+                <div class="stat-card"><div class="stat-icon gold">💰</div><div class="stat-info"><h4>إجمالي أرباح القص</h4><div class="value">${formatNumber(totalProfit)} $</div></div></div>
+                <div class="stat-card"><div class="stat-icon blue">📊</div><div class="stat-info"><h4>عدد العمليات</h4><div class="value">${filtered.length}</div></div></div>
+            `;
+        }
     };
 
     window.exportSellCutPDF = function() {
+        if (!window.jspdf) return Swal.fire('خطأ', 'مكتبة PDF غير محملة', 'error');
         const { jsPDF } = window.jspdf;
         const doc = new jsPDF('p', 'pt', 'a4');
-        if (window.amiriFont) { doc.addFileToVFS('Amiri-Regular.ttf', window.amiriFont); doc.addFont('Amiri-Regular.ttf', 'Amiri', 'normal'); doc.setFont('Amiri'); }
+        
+        if (window.amiriFont) { 
+            doc.addFileToVFS('Amiri-Regular.ttf', window.amiriFont); 
+            doc.addFont('Amiri-Regular.ttf', 'Amiri', 'normal'); 
+            doc.setFont('Amiri'); 
+        }
+        
         const data = getData();
         const year = document.getElementById('sellCutFilterYear').value;
         const month = document.getElementById('sellCutFilterMonth').value;
         const date = document.getElementById('sellCutFilterDate').value;
+        
         let filtered = data.sellCut.filter(s => {
             const [y, m] = s.date.split('-');
             return y === year && (month === 'all' || parseInt(m) === parseInt(month)) && (!date || s.date === date);
         });
+        
+        doc.setFontSize(18);
         doc.text('تقرير عمليات البيع والقص - مكتب الرفاه', 40, 40);
+        
+        const head = [['التاريخ', 'العميل', 'العملة', 'المبلغ', 'سعر الشراء', 'سعر البيع', 'الربح ($)']];
+        const body = filtered.map(s => [s.date, s.clientName, s.currency, formatNumber(s.amount), s.buyPrice, s.sellPrice, formatNumber(s.profit)]);
+        
         doc.autoTable({
-            head: [['التاريخ', 'العميل', 'العملة', 'المبلغ', 'سعر الشراء', 'سعر البيع', 'الربح ($)']],
-            body: filtered.map(s => [s.date, s.clientName, s.currency, formatNumber(s.amount), s.buyPrice, s.sellPrice, formatNumber(s.profit)]),
-            startY: 80, styles: { font: 'Amiri', halign: 'right' }, headStyles: { fillColor: [200, 150, 62] }
+            head: head,
+            body: body,
+            startY: 80,
+            styles: { font: 'Amiri', halign: 'right' },
+            headStyles: { fillColor: [200, 150, 62] }
         });
-        doc.text(`إجمالي الأرباح: ${formatNumber(filtered.reduce((sum, s) => sum + s.profit, 0))} $`, 40, doc.lastAutoTable.finalY + 30);
+        
+        const totalProfit = filtered.reduce((sum, s) => sum + s.profit, 0);
+        doc.text(`إجمالي الأرباح: ${formatNumber(totalProfit)} $`, 40, doc.lastAutoTable.finalY + 30);
         doc.save(`sell-cut-report-${new Date().getTime()}.pdf`);
     };
